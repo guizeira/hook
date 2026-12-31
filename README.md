@@ -8,6 +8,9 @@ A unique URL you can hand to Stripe, GitHub, Slack, or any cron — and watch ev
 
 [**Open hook.gfonseca.site**](https://hook.gfonseca.site)
 
+[![CI](https://github.com/guizeira/hook/actions/workflows/ci.yml/badge.svg)](https://github.com/guizeira/hook/actions/workflows/ci.yml)
+[![Security](https://github.com/guizeira/hook/actions/workflows/security.yml/badge.svg)](https://github.com/guizeira/hook/actions/workflows/security.yml)
+
 </div>
 
 ## Why
