@@ -1,0 +1,37 @@
+# hook.gfonseca.site — webhook debugger atrás do Traefik da vps-edge.
+# Build local; rede anexa como external. In-memory: restart apaga tudo.
+name: hook
+
+services:
+  hook:
+    build:
+      context: .
+    image: prod-hook
+    container_name: hook
+    restart: always
+    mem_limit: 128m
+    cpus: 0.50
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=prod_app_network"
+      - "traefik.http.routers.hook.rule=Host(`hook.${DOMAIN}`)"
+      - "traefik.http.routers.hook.entrypoints=websecure"
+      - "traefik.http.routers.hook.tls=true"
+      - "traefik.http.routers.hook.tls.certresolver=le"
+      - "traefik.http.services.hook.loadbalancer.server.port=8080"
+      - "traefik.http.services.hook.loadbalancer.passHostHeader=true"
+
+    networks:
+      prod_app_network:
+        ipv4_address: 172.25.0.170
+
+networks:
+  prod_app_network:
+    external: true
