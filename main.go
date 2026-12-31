@@ -24,10 +24,11 @@ const (
 )
 
 var (
-	idRE    = regexp.MustCompile(`^[0-9a-f]{16}$`)
-	tplIdx  *template.Template
-	tplView *template.Template
-	store   = NewStore()
+	idRE     = regexp.MustCompile(`^[0-9a-f]{16}$`)
+	tplIdx   *template.Template
+	tplView  *template.Template
+	store    = NewStore()
+	newLimit = newRateLimiter(10, time.Hour) // 10 buckets/hora por IP
 )
 
 type pageData struct {
@@ -144,6 +145,11 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 func handleNew(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost && r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if ok, wait := newLimit.Allow(clientIP(r)); !ok {
+		w.Header().Set("Retry-After", fmt.Sprintf("%d", int(wait.Seconds())+1))
+		http.Error(w, "limite de criação atingido — tente novamente em alguns minutos", http.StatusTooManyRequests)
 		return
 	}
 	b, err := store.Create()
