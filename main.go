@@ -29,6 +29,12 @@ var (
 	tplView  *template.Template
 	store    = NewStore()
 	newLimit = newRateLimiter(10, time.Hour) // 10 buckets/hora por IP
+	// /to/ flood: 600 req/min por IP cobre bursts legítimos (1 req/s → 60/min
+	// é folgado) e barra ataques de preenchimento do ring buffer: 100 slots
+	// × 256 KiB = 25 MiB, só alcançáveis em ~10s se o atacante conseguir
+	// manter 60 req/s por IP, e um atacante distribuído ainda esbarra no
+	// mem_limit do container.
+	captureLimit = newRateLimiter(600, time.Minute)
 )
 
 type pageData struct {
@@ -185,6 +191,13 @@ func handleCapture(w http.ResponseWriter, r *http.Request) {
 	}
 	if !idRE.MatchString(id) {
 		http.NotFound(w, r)
+		return
+	}
+	// Rate-limit BEFORE touching the store, so a flooder can't force the ring
+	// buffer to churn even on an id they own.
+	if ok, wait := captureLimit.Allow(clientIP(r)); !ok {
+		w.Header().Set("Retry-After", fmt.Sprintf("%d", int(wait.Seconds())+1))
+		http.Error(w, "too many requests from this IP", http.StatusTooManyRequests)
 		return
 	}
 	b, ok := store.Get(id)

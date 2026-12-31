@@ -12,7 +12,10 @@ import (
 const (
 	bucketIDLen         = 8 // bytes → 16 hex chars
 	maxRequestsPerBkt   = 100
-	maxBodyBytes        = 1 << 20 // 1 MiB per captured body
+	// 256 KiB covers typical webhook payloads (Stripe, GitHub, Shopify, …);
+	// chosen so one bucket's full ring buffer ≈ 25 MiB and cannot on its own
+	// blow the container's 128 MiB mem_limit via /to/<id> flooding.
+	maxBodyBytes        = 256 << 10
 	bucketTTL           = 7 * 24 * time.Hour
 	janitorInterval     = 15 * time.Minute
 	streamChannelBuffer = 16
