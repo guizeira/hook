@@ -279,6 +279,8 @@ func handleStream(w http.ResponseWriter, r *http.Request, b *Bucket) {
 	ping := time.NewTicker(15 * time.Second)
 	defer ping.Stop()
 
+	// 2 KB de comentário SSE pra forçar flush imediato do buffer do CF/proxies.
+	fmt.Fprintf(w, ":%s\n\n", strings.Repeat(" ", 2048))
 	fmt.Fprintf(w, ": connected\n\n")
 	flusher.Flush()
 

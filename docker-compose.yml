@@ -1,12 +1,12 @@
 # hook.gfonseca.site — webhook debugger atrás do Traefik da vps-edge.
-# Build local; rede anexa como external. In-memory: restart apaga tudo.
+# Imagem publicada pela CI em ghcr.io; autodeploy.timer puxa a cada 5 min.
+# In-memory: restart apaga tudo.
 name: hook
 
 services:
   hook:
-    build:
-      context: .
-    image: prod-hook
+    image: ghcr.io/guizeira/hook:latest
+    pull_policy: always
     container_name: hook
     restart: always
     mem_limit: 128m

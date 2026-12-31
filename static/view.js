@@ -150,12 +150,30 @@
   }
 
   function addRequest(req) {
+    // Dedup: a resync pode trazer um request que já vimos via SSE.
+    if (requests.some(function (r) { return r.id === req.id; })) return;
     requests.unshift(req);
     if (requests.length > 100) requests.length = 100;
     if (!selectedId) selectedId = req.id;
     renderList();
     renderInspector();
     updateCount();
+  }
+
+  function resync() {
+    // Re-busca a lista completa. Usado no load inicial e em cada reconexão
+    // da SSE: se o stream caiu, o que chegou no meio aparece aqui.
+    return fetch(baseURL + "/b/" + bucketId + "/requests")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (data) {
+        var current = new Set(requests.map(function (r) { return r.id; }));
+        var newOnes = (data || []).filter(function (r) { return !current.has(r.id); });
+        if (!newOnes.length) return;
+        // Server devolve newest first; prepend sem perder ordem.
+        requests = newOnes.concat(requests).slice(0, 100);
+        if (!selectedId && requests.length) selectedId = requests[0].id;
+        renderList(); renderInspector(); updateCount();
+      });
   }
 
   // --- event wiring ---
@@ -210,19 +228,16 @@
   // --- initial load + SSE ---
 
   setConnection("connecting");
-  fetch(baseURL + "/b/" + bucketId + "/requests")
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      requests = data || [];
-      if (requests.length) selectedId = requests[0].id;
-      renderList();
-      renderInspector();
-      updateCount();
-    });
+  resync();
 
   function connectSSE() {
     var es = new EventSource(baseURL + "/b/" + bucketId + "/stream");
-    es.onopen = function () { setConnection("live"); };
+    es.onopen = function () {
+      setConnection("live");
+      // Depois de (re)conectar, re-busca o que pode ter chegado durante a janela
+      // em que o stream estava fechado. Dedup em addRequest evita duplicatas.
+      resync();
+    };
     es.addEventListener("request", function (ev) {
       try { addRequest(JSON.parse(ev.data)); } catch (_) {}
     });
@@ -233,7 +248,7 @@
     });
     es.onerror = function () {
       setConnection("connecting");
-      // EventSource retries automatically; no manual reconnect needed.
+      // EventSource retries automatically; o resync no próximo onopen cobre o gap.
     };
   }
   connectSSE();
